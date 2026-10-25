@@ -10,9 +10,15 @@ enum RetryState { introduction, quiz }
 enum QuizOutcome { correct, wrong }
 
 class LearnWord {
-  LearnWord({required this.entry});
+  LearnWord({required this.entry, this.isReview = false});
 
   final Entry entry;
+
+  /// True when the word had already been mastered before this session and is
+  /// only here to be re-asked now and then (a "refresher", see
+  /// [LearnSession.reviewPool]). Such a word is never introduced, and getting it
+  /// right keeps it mastered instead of scheduling an in-session review.
+  final bool isReview;
 
   WordPhase phase = WordPhase.new_;
 
@@ -119,6 +125,11 @@ class LearnSession {
     bool allowAudio = false,
     bool shuffle = true,
     List<Entry>? distractorPool,
+
+    /// Words the learner has already mastered that are only re-asked now and
+    /// then, so that recognising a familiar face among the quiz options never
+    /// stands in for actually recalling it (see [_addReviewWords]).
+    List<Entry>? reviewPool,
   }) : _rng = random ?? Random(),
        _allowAudio = allowAudio,
        _distractorPool = distractorPool {
@@ -138,6 +149,29 @@ class LearnSession {
     } else {
       _newPool = [];
     }
+
+    _addReviewWords(reviewPool ?? const []);
+    _reviewCountdown = _reviewGapMin + _rng.nextInt(_reviewGapSpread);
+  }
+
+  /// Appends the words that were already mastered before this session, which
+  /// Learn may re-ask at random intervals (study words join the rotation as
+  /// they reach full mastery, see [_addRefresherIndex]).
+  ///
+  /// They are kept out of [_newPool] (so they are never introduced) and start
+  /// out [WordPhase.learned], so the only thing that can happen to them is the
+  /// occasional refresher question. A word that is already being studied is
+  /// skipped, which makes passing a whole list that overlaps the session safe.
+  void _addReviewWords(List<Entry> pool) {
+    if (_words.isEmpty) return;
+
+    final present = _words.map((word) => word.entry.key).toSet();
+
+    for (final entry in pool) {
+      if (!present.add(entry.key)) continue;
+      _addRefresherIndex(_words.length);
+      _words.add(LearnWord(entry: entry, isReview: true)..markFullyLearned());
+    }
   }
 
   final Lesson lesson;
@@ -156,15 +190,36 @@ class LearnSession {
 
   List<LearnWord> get words => List.unmodifiable(_words);
 
-  int get totalWords => _words.length;
+  int get totalWords => _words.where((word) => !word.isReview).length;
 
-  int get learnedCount =>
-      _words.where((word) => word.phase == WordPhase.learned).length;
+  int get learnedCount => _words
+      .where((word) => !word.isReview && word.phase == WordPhase.learned)
+      .length;
 
   late final List<int> _newPool;
 
   final List<int> _introBuffer = [];
   final List<int> _retryBuffer = [];
+
+  /// Indexes into [_words] of the fully mastered words: both the ones that were
+  /// already mastered before this session and the ones that reached mastery
+  /// while studying. They are asked again every few actions so that recognising
+  /// a familiar face among the quiz options never stands in for recalling it.
+  final List<int> _reviewIndices = [];
+
+  /// Actions left before the next refresher question.
+  int _reviewCountdown = 0;
+
+  /// The word the last refresher asked, so the same one is not asked twice in a
+  /// row while other mastered words are still waiting.
+  int? _lastReviewIndex;
+
+  /// A refresher question is asked every [_reviewGapMin]..[_reviewGapMin] +
+  /// [_reviewGapSpread] - 1 actions. The gap is randomised so a refresher never
+  /// becomes predictable — and stays sparse enough that the words still being
+  /// learned remain the point of the session.
+  static const int _reviewGapMin = 6;
+  static const int _reviewGapSpread = 6;
 
   RetryState _retryState = RetryState.introduction;
 
@@ -173,13 +228,22 @@ class LearnSession {
   int _totalWrong = 0;
 
   LearnAction nextAction() {
-    if (_words.isEmpty) {
+    if (_words.isEmpty || totalWords == 0) {
       return _complete();
     }
 
     final retryAction = _nextRetryAction();
     if (retryAction != null) {
       return retryAction;
+    }
+
+    if (_reviewCountdown > 0) {
+      _reviewCountdown--;
+    }
+
+    final refresherQuiz = _nextRefresherQuiz();
+    if (refresherQuiz != null) {
+      return refresherQuiz;
     }
 
     final bufferedQuiz = _nextBufferedQuiz();
@@ -227,6 +291,57 @@ class LearnSession {
       ),
       RetryState.quiz => _buildQuiz(index),
     };
+  }
+
+  /// Adds [index] to the refresher rotation unless it is already there.
+  ///
+  /// Study words join as soon as they reach full mastery — the words introduced
+  /// first are the ones that get mastered first, and without this they would
+  /// only be seen again as quiz options, which rewards recognition instead of
+  /// recall.
+  void _addRefresherIndex(int index) {
+    if (!_reviewIndices.contains(index)) _reviewIndices.add(index);
+  }
+
+  /// A refresher question on a word that was already mastered, asked every few
+  /// actions rather than every time.
+  ///
+  /// Recognizing a word among the multiple-choice options is not the same as
+  /// recalling it, so mastered words are occasionally put back on the question
+  /// side. The cadence is deliberately sparse ([_reviewGapMin]..[_reviewGapMin]
+  /// + [_reviewGapSpread] - 1 actions) so the words still being learned stay the
+  /// focus of the session.
+  ShowQuiz? _nextRefresherQuiz() {
+    if (_reviewIndices.isEmpty || _reviewCountdown > 0) return null;
+
+    final index = _pickRefresherWord();
+    if (index == null) return null;
+
+    _reviewCountdown = _reviewGapMin + _rng.nextInt(_reviewGapSpread);
+    _lastReviewIndex = index;
+
+    return _buildQuiz(index);
+  }
+
+  /// A mastered word that is idle — not mid-retry and not already waiting on a
+  /// scheduled in-session review — preferring one other than the word the last
+  /// refresher asked.
+  int? _pickRefresherWord() {
+    final idle = _reviewIndices
+        .where(
+          (index) =>
+              _words[index].phase == WordPhase.learned &&
+              !_words[index].hasScheduledReview,
+        )
+        .toList();
+
+    if (idle.isEmpty) return null;
+
+    if (idle.length > 1 && _lastReviewIndex != null) {
+      idle.remove(_lastReviewIndex);
+    }
+
+    return idle[_rng.nextInt(idle.length)];
   }
 
   ShowQuiz? _nextBufferedQuiz() {
@@ -288,7 +403,9 @@ class LearnSession {
 
   SessionComplete _complete() {
     return SessionComplete(
-      results: List.unmodifiable(_words),
+      // Refresher words are not part of what this session set out to teach, so
+      // they are kept out of the results (and the "words learned" tally).
+      results: List.unmodifiable(_words.where((word) => !word.isReview)),
       totalIntroductions: _totalIntroductions,
       totalQuizzes: _totalQuizzes,
       totalWrong: _totalWrong,
@@ -339,13 +456,24 @@ class LearnSession {
 
     word.phase = WordPhase.learned;
 
-    switch (word.correctStreak) {
-      case 1:
-        word.scheduleReview(4);
-      case 2:
-        word.scheduleReview(8);
-      default:
-        word.markFullyLearned();
+    if (word.isReview) {
+      // A refresher on a word that was already mastered: getting it right puts
+      // it back where it was instead of scheduling another in-session review,
+      // which would re-ask it over and over.
+      word.markFullyLearned();
+    } else {
+      switch (word.correctStreak) {
+        case 1:
+          word.scheduleReview(4);
+        case 2:
+          word.scheduleReview(8);
+        default:
+          word.markFullyLearned();
+          // A study word that just reached full mastery joins the refresher
+          // rotation: the words introduced first are mastered first, and
+          // without this they would only ever be seen again as quiz options.
+          _addRefresherIndex(wordIndex);
+      }
     }
 
     _retryBuffer.remove(wordIndex);
@@ -421,13 +549,10 @@ class LearnSession {
   }
 
   /// Picks how the question is asked. Audio prompts are only used when the
-  /// caller allows them, because without a real voice they would be silent.
+  /// caller allows them, because without a real voice they would be silent —
+  /// and because the learner can switch sound questions off.
   QuizDirection _pickDirection() {
-    final pool = <QuizDirection>[
-      QuizDirection.enToTarget,
-      QuizDirection.targetToEn,
-      if (_allowAudio) QuizDirection.audioToEn,
-    ];
+    final pool = quizDirectionPool(allowAudio: _allowAudio);
     return pool[_rng.nextInt(pool.length)];
   }
 

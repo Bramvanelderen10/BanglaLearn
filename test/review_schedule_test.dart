@@ -255,4 +255,51 @@ void main() {
       expect(stats.newEntries(chapter), isEmpty);
     });
   });
+
+  group('masteredEntries', () {
+    test('returns the learned entries in lesson order', () async {
+      final stats = QuizStatsService()..setCourseScope('ja');
+      final old = entry('old');
+      final partiallyLearned = entry('partial');
+      final unseen = entry('unseen');
+
+      // Three correct answers on separate days is what marks an entry learned.
+      for (final day in [day1, day2, day3]) {
+        await stats.record('l', old, true, now: day);
+      }
+      await stats.record('l', partiallyLearned, true, now: day1);
+
+      final chapter = lesson('l', [old, partiallyLearned, unseen]);
+
+      expect(stats.masteredEntries(chapter), [old]);
+      expect(stats.isMastered('l', old), isTrue);
+      expect(stats.isMastered('l', partiallyLearned), isFalse);
+      expect(stats.isMastered('l', unseen), isFalse);
+    });
+
+    test('a wrong answer un-masters an entry again', () async {
+      final stats = QuizStatsService()..setCourseScope('ja');
+      final e = entry('a');
+      for (final day in [day1, day2, day3]) {
+        await stats.record('l', e, true, now: day);
+      }
+      expect(stats.masteredEntries(lesson('l', [e])), [e]);
+
+      await stats.record('l', e, false, now: day4);
+
+      expect(stats.masteredEntries(lesson('l', [e])), isEmpty);
+    });
+
+    test('is scoped to the course, like the rest of the progress', () async {
+      final stats = QuizStatsService()..setCourseScope('ja');
+      final e = entry('a');
+      for (final day in [day1, day2, day3]) {
+        await stats.record('l', e, true, now: day);
+      }
+
+      stats.setCourseScope('es');
+
+      expect(stats.masteredEntries(lesson('l', [e])), isEmpty);
+    });
+  });
 }

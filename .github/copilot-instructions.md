@@ -53,7 +53,13 @@ hardcodes vocabulary.
   across a set of lessons, and `mastery(lesson)` returns a `LessonMastery`
   (learned / learning / unseen / due) that drives the per-lesson mastery bar in
   `lessons_screen` (`masteredBox` = 3). `newEntries(lesson)` picks a session's
-  not-yet-learned entries and is what `learn_screen` feeds to `LearnSession`.
+  not-yet-learned entries and is what `learn_screen` feeds to `LearnSession`;
+  `masteredEntries(lesson)` lists the words that already stuck and is passed as
+  `reviewPool` so `LearnSession` re-asks one of them now and then (every 6–11
+  actions) as a question of its own, rather than leaving them to be recognized
+  among the quiz options. Words that reach full mastery *during* a session join
+  the same rotation, so the words introduced first are still occasionally
+  recalled rather than only recognized.
 - [`lib/services/custom_list_service.dart`](../lib/services/custom_list_service.dart)
   persists user-made practice lists (`CustomList`, defined in
   [`lib/models/custom_list.dart`](../lib/models/custom_list.dart)) via
@@ -61,14 +67,23 @@ hardcodes vocabulary.
   content `Entry`s; `CustomList.toLesson()` adapts a list to a `Lesson` (id =
   list id, `entriesPerSession` 0 = whole pool) so the screens work unchanged.
   Entries are de-duplicated by `Entry.key` (`en|bn|roman`).
+- [`lib/services/settings_service.dart`](../lib/services/settings_service.dart)
+  holds app-wide preferences that are not tied to a course, persisted in
+  `shared_preferences` (key `sound_questions_v1`). Today it is one flag,
+  `soundQuestions` (default on), which `SettingsScreen` — reached from the ⚙️
+  action in `categories_screen` — toggles. It is created and `init()`ed in
+  `HomeLoader` and passed down like the other services.
 - Screens in [`lib/screens/`](../lib/screens): `categories_screen` →
   `lessons_screen` → `learn_screen` (the interleaved introduce → quiz → retry
   loop, driven by [`lib/services/learn_session.dart`](../lib/services/learn_session.dart))
   and `quiz_screen`. Question shapes are described by the shared
   [`lib/models/quiz_models.dart`](../lib/models/quiz_models.dart) `QuizDirection`
-  (`enToTarget`, `targetToEn`, plus the audio prompt `audioToEn`);
-  `LearnSession` only uses the audio direction when constructed with
-  `allowAudio: true` (set from `TtsService.voiceAvailable`). Quiz questions are
+  (`enToTarget`, `targetToEn`, plus the audio prompt `audioToEn`); both the Learn
+  engine and `quiz_screen` build their direction pool with `quizDirectionPool`
+  there, and only offer the audio direction when `allowAudio` is true — i.e. a
+  real voice is installed (`TtsService.voiceAvailable`) *and* the learner has
+  not switched sound questions off (`SettingsService.soundQuestions`). Quiz
+  questions are
   randomly one of two kinds (`QuestionKind.multipleChoice` with
   `quizOptionCount` (6) options, or `typing`) in one of those directions —
   audio prompts are always multiple choice. Typed answers are compared with
@@ -175,7 +190,11 @@ hardcodes vocabulary.
   the validator; [`test/course_repository_test.dart`](../test/course_repository_test.dart)
   exercises discovery via the real asset manifest;
   [`test/quiz_stats_rename_test.dart`](../test/quiz_stats_rename_test.dart)
-  covers progress moving with a renamed course.
+  covers progress moving with a renamed course;
+  [`test/settings_service_test.dart`](../test/settings_service_test.dart) covers
+  the sound-questions preference (including the settings screen) and
+  [`test/learn_screen_test.dart`](../test/learn_screen_test.dart) drives a whole
+  Learn session to prove no audio-only question is asked once it is off.
 
 ## Content notes
 

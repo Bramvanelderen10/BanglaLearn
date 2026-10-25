@@ -52,7 +52,7 @@
             { "en": "city", "bn": "শহর", "roman": "shohor" },
             { "en": "village", "bn": "গ্রাম", "roman": "gram" },
             { "en": "street / road", "bn": "রাস্তা", "roman": "rasta" },
-            { "en": "market", "bn": "বাজার", "roman": "bazar" },
+            { "en": "market", "bn": "বাজার", "roman": "bajar" },
             { "en": "shop", "bn": "দোকান", "roman": "dokan" },
             { "en": "mosque", "bn": "মসজিদ", "roman": "moshjid" },
             { "en": "temple", "bn": "মন্দির", "roman": "mondir" },
@@ -353,7 +353,8 @@
             { "en": "I have to go now.", "bn": "আমাকে এখন যেতে হবে।", "roman": "amake ekhon jete hobe." },
             { "en": "Thank you for everything.", "bn": "সব কিছুর জন্য ধন্যবাদ।", "roman": "shob kichur jonno dhonnobad." },
             { "en": "It was nice talking to you.", "bn": "আপনার সাথে কথা বলে ভালো লাগলো।", "roman": "apnar shathe kotha bole bhalo laglo." },
-            { "en": "Stay well.", "bn": "ভালো থাকবেন।", "roman": "bhalo thakben." }
+            { "en": "Stay well.", "bn": "ভালো থাকবেন।", "roman": "bhalo thakben." },
+            { "en": "Happy Durga Pujo.", "bn": "শুভ সপ্তমী।", "roman": "shubho shobtomi." }
           ]
         },
         {

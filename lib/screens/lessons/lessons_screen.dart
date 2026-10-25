@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/content_models.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 import '../learnings/learn_screen.dart';
 import '../quizes/quiz_screen.dart';
@@ -10,12 +11,14 @@ class LessonsScreen extends StatefulWidget {
   final Category category;
   final TtsService tts;
   final QuizStatsService stats;
+  final SettingsService settings;
 
   const LessonsScreen({
     super.key,
     required this.category,
     required this.tts,
     required this.stats,
+    required this.settings,
   });
 
   @override
@@ -72,6 +75,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
                               lesson: lesson,
                               tts: widget.tts,
                               stats: widget.stats,
+                              settings: widget.settings,
                             ),
                           ),
                       icon: Icon(
@@ -92,6 +96,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
                               lesson: lesson,
                               tts: widget.tts,
                               stats: widget.stats,
+                              settings: widget.settings,
                             ),
                           ),
                       icon: const Icon(Icons.quiz),

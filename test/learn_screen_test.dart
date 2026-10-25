@@ -4,7 +4,18 @@ import 'package:jangla/models/content_models.dart';
 import 'package:jangla/models/language.dart';
 import 'package:jangla/screens/learnings/learn_screen.dart';
 import 'package:jangla/services/quiz_stats_service.dart';
+import 'package:jangla/services/settings_service.dart';
 import 'package:jangla/services/tts_service.dart';
+
+/// A [TtsService] that reports a voice for the language, so the screens would
+/// offer audio-only questions unless the learner switched sound questions off.
+/// The real engine is absent in tests, so `speak` still does nothing.
+class _VoiceAvailableTts extends TtsService {
+  _VoiceAvailableTts(super.language, {required super.displayName});
+
+  @override
+  bool get voiceAvailable => true;
+}
 
 void main() {
   const ja = LanguageOption(
@@ -36,6 +47,7 @@ void main() {
       ),
       tts: TtsService(ja, displayName: 'Japanese'),
       stats: QuizStatsService()..setCourseScope('ja'),
+      settings: SettingsService(),
     ),
   );
 
@@ -98,5 +110,81 @@ void main() {
 
     expect(find.text('New word'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  /// A lesson with enough words that a session asks plenty of questions.
+  Lesson multiWordLesson() => Lesson(
+    id: 'l',
+    title: 'Words',
+    entriesPerSession: 0,
+    entries: [
+      for (var i = 0; i < 10; i++)
+        Entry(english: 'word $i', target: '語$i', roman: 'go$i'),
+    ],
+  );
+
+  /// Taps through a whole Learn session and reports whether any card asked the
+  /// learner to listen to a word ("What did you hear?"), and whether the session
+  /// ran to the end — so a broken driver can't pass the check by doing nothing.
+  Future<({bool heard, bool finished})> playSession(
+    WidgetTester tester,
+    SettingsService settings,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LearnScreen(
+          lesson: multiWordLesson(),
+          tts: _VoiceAvailableTts(ja, displayName: 'Japanese'),
+          stats: QuizStatsService()..setCourseScope('ja'),
+          settings: settings,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    var heard = false;
+    var finished = false;
+    for (var step = 0; step < 500; step++) {
+      if (find.text('Well done!').evaluate().isNotEmpty) {
+        finished = true;
+        break;
+      }
+      if (find.text('What did you hear?').evaluate().isNotEmpty) heard = true;
+
+      if (find.text('Got it').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Got it'));
+      } else if (find.text('Next').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Next'));
+      } else if (find.byType(OutlinedButton).evaluate().isNotEmpty) {
+        await tester.tap(find.byType(OutlinedButton).first);
+      } else {
+        break;
+      }
+      await tester.pump();
+    }
+    return (heard: heard, finished: finished);
+  }
+
+  testWidgets('no sound questions when they are switched off', (tester) async {
+    final settings = SettingsService();
+    await settings.setSoundQuestions(false);
+
+    final session = await playSession(tester, settings);
+
+    expect(session.finished, isTrue);
+    expect(session.heard, isFalse);
+  });
+
+  testWidgets('sound questions appear when they are left on', (tester) async {
+    final settings = SettingsService();
+
+    final session = await playSession(tester, settings);
+
+    expect(session.finished, isTrue);
+    expect(session.heard, isTrue);
   });
 }

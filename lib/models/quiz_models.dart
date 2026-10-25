@@ -28,3 +28,13 @@ enum QuizDirection {
   /// when the romanization is a useful hint rather than a giveaway.
   bool get answerInTarget => this == enToTarget;
 }
+
+/// The directions a question may be asked in. Audio prompts are only offered
+/// when [allowAudio] — that is, when a real voice for the language is installed
+/// *and* the learner has not switched sound questions off. Shared by the Learn
+/// engine and the quiz screen so the two cannot drift apart.
+List<QuizDirection> quizDirectionPool({required bool allowAudio}) => [
+  QuizDirection.enToTarget,
+  QuizDirection.targetToEn,
+  if (allowAudio) QuizDirection.audioToEn,
+];

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/content_models.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 import '../learnings/learn_screen.dart';
 
@@ -16,6 +17,7 @@ class DailyReviewScreen extends StatefulWidget {
   final List<Lesson> lessons;
   final TtsService tts;
   final QuizStatsService stats;
+  final SettingsService settings;
   final int maxEntries;
 
   const DailyReviewScreen({
@@ -23,6 +25,7 @@ class DailyReviewScreen extends StatefulWidget {
     required this.lessons,
     required this.tts,
     required this.stats,
+    required this.settings,
     this.maxEntries = 15,
   });
 
@@ -62,6 +65,7 @@ class _DailyReviewScreenState extends State<DailyReviewScreen> {
       lesson: _lesson,
       tts: widget.tts,
       stats: widget.stats,
+      settings: widget.settings,
       focusOnNewWords: false,
       lessonIdFor: _lessonIdFor,
     );

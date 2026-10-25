@@ -67,4 +67,15 @@ void main() {
     expect(QuizDirection.enToTarget.answerInTarget, isTrue);
     expect(QuizDirection.targetToEn.answerInTarget, isFalse);
   });
+
+  test('the direction pool drops audio prompts when they are not allowed', () {
+    // "Not allowed" covers both "no voice installed" and "the learner switched
+    // sound questions off", which is what keeps the app usable on a train.
+    expect(quizDirectionPool(allowAudio: false), hasLength(2));
+    expect(
+      quizDirectionPool(allowAudio: false).any((d) => d.isAudio),
+      isFalse,
+    );
+    expect(quizDirectionPool(allowAudio: true).contains(QuizDirection.audioToEn), isTrue);
+  });
 }

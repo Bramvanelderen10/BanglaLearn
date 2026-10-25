@@ -7,16 +7,19 @@ import '../../models/content_models.dart';
 import '../../models/course.dart';
 import '../../services/custom_list_service.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 import '../custom_lists/custom_lists_screen.dart';
 import '../languages/languages_screen.dart';
 import '../lessons/lessons_screen.dart';
 import '../review/daily_review_screen.dart';
+import '../settings/settings_screen.dart';
 
 class CategoriesScreen extends StatelessWidget {
   final AppContent content;
   final TtsService tts;
   final QuizStatsService stats;
+  final SettingsService settings;
   final CustomListService customLists;
   final Course course;
   final List<Course> courses;
@@ -29,6 +32,7 @@ class CategoriesScreen extends StatelessWidget {
     required this.content,
     required this.tts,
     required this.stats,
+    required this.settings,
     required this.customLists,
     required this.course,
     required this.courses,
@@ -103,7 +107,20 @@ class CategoriesScreen extends StatelessWidget {
                           service: customLists,
                           tts: tts,
                           stats: stats,
+                          settings: settings,
                         ),
+                  ),
+                ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (_) => SettingsScreen(settings: settings, tts: tts),
                   ),
                 ),
           ),
@@ -115,7 +132,12 @@ class CategoriesScreen extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, i) {
           if (i == 0) {
-            return DailyReviewCard(content: content, tts: tts, stats: stats);
+            return DailyReviewCard(
+              content: content,
+              tts: tts,
+              stats: stats,
+              settings: settings,
+            );
           }
           if (i == 1) {
             return PhraseOfTheDayCard(content: content, tts: tts);
@@ -146,6 +168,7 @@ class CategoriesScreen extends StatelessWidget {
                             category: category,
                             tts: tts,
                             stats: stats,
+                            settings: settings,
                           ),
                     ),
                   ),
@@ -265,12 +288,14 @@ class DailyReviewCard extends StatefulWidget {
   final AppContent content;
   final TtsService tts;
   final QuizStatsService stats;
+  final SettingsService settings;
 
   const DailyReviewCard({
     super.key,
     required this.content,
     required this.tts,
     required this.stats,
+    required this.settings,
   });
 
   @override
@@ -299,6 +324,7 @@ class _DailyReviewCardState extends State<DailyReviewCard> {
               lessons: widget.content.allLessons,
               tts: widget.tts,
               stats: widget.stats,
+              settings: widget.settings,
             ),
       ),
     );

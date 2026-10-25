@@ -6,6 +6,7 @@ import '../../models/content_models.dart';
 import '../../models/quiz_models.dart';
 import '../../services/answer_matching.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 
 /// The two question formats.
@@ -32,11 +33,16 @@ class QuizScreen extends StatefulWidget {
   final TtsService tts;
   final QuizStatsService stats;
 
+  /// App preferences; its `soundQuestions` flag decides whether audio-only
+  /// questions may be asked at all.
+  final SettingsService settings;
+
   const QuizScreen({
     super.key,
     required this.lesson,
     required this.tts,
     required this.stats,
+    required this.settings,
   });
 
   @override
@@ -70,24 +76,27 @@ class _QuizScreenState extends State<QuizScreen> {
     });
   }
 
+  /// True when a question may be asked as audio only: the learner has not
+  /// switched sound questions off and a real voice for the language is
+  /// installed, so the card would actually be audible.
+  bool get _allowAudio =>
+      widget.settings.soundQuestions && widget.tts.voiceAvailable;
+
   void _playPrompt() {
     if (_questions.isEmpty) return;
     if (!_current.direction.isAudio) return;
-    if (!widget.tts.voiceAvailable) return;
+    if (!_allowAudio) return;
     widget.tts.speak(
       _current.entry.target,
       pronunciation: _current.entry.ttsText,
     );
   }
 
-  /// Picks how the question is asked. Audio prompts are only used when a real
-  /// voice for the language is installed, otherwise the card would be silent.
+  /// Picks how the question is asked. Audio prompts are only used when the
+  /// learner allows sound questions and a real voice for the language is
+  /// installed, otherwise the card would be silent.
   QuizDirection _pickDirection() {
-    final pool = <QuizDirection>[
-      QuizDirection.enToTarget,
-      QuizDirection.targetToEn,
-      if (widget.tts.voiceAvailable) QuizDirection.audioToEn,
-    ];
+    final pool = quizDirectionPool(allowAudio: _allowAudio);
     return pool[_random.nextInt(pool.length)];
   }
 

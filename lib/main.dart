@@ -7,6 +7,7 @@ import 'screens/categories/categories_screen.dart';
 import 'services/custom_list_service.dart';
 import 'services/imported_course_service.dart';
 import 'services/quiz_stats_service.dart';
+import 'services/settings_service.dart';
 import 'services/tts_service.dart';
 
 void main() {
@@ -43,6 +44,7 @@ class HomeLoader extends StatefulWidget {
 class _HomeLoaderState extends State<HomeLoader> {
   final ImportedCourseService _imported = ImportedCourseService();
   final QuizStatsService _stats = QuizStatsService();
+  final SettingsService _settings = SettingsService();
   final CustomListService _customLists = CustomListService();
   late final CourseRepository _repo = CourseRepository(_imported, _stats);
 
@@ -59,6 +61,7 @@ class _HomeLoaderState extends State<HomeLoader> {
 
   Future<AppContent> _bootstrap() async {
     await _stats.init();
+    await _settings.init();
     await _customLists.init();
     await _imported.init();
     final courses = await _repo.loadCourses();
@@ -134,6 +137,7 @@ class _HomeLoaderState extends State<HomeLoader> {
           content: snapshot.data!,
           tts: _tts!,
           stats: _stats,
+          settings: _settings,
           customLists: _customLists,
           course: _course!,
           courses: _courses,

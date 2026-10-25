@@ -4,12 +4,17 @@ import '../../models/content_models.dart';
 import '../../models/quiz_models.dart';
 import '../../services/learn_session.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 
 class LearnScreen extends StatefulWidget {
   final Lesson lesson;
   final TtsService tts;
   final QuizStatsService stats;
+
+  /// App preferences; its `soundQuestions` flag decides whether audio-only
+  /// questions may be asked at all.
+  final SettingsService settings;
 
   /// When true (the lesson list's Learn button), the session introduces only
   /// words that have not been learned yet. Daily Review sets this to false so
@@ -26,6 +31,7 @@ class LearnScreen extends StatefulWidget {
     required this.lesson,
     required this.tts,
     required this.stats,
+    required this.settings,
     this.focusOnNewWords = true,
     this.lessonIdFor,
   });
@@ -57,9 +63,11 @@ class _LearnScreenState extends State<LearnScreen> {
   /// Builds the next session from the lesson.
   ///
   /// Learn focuses on words that have not been learned yet, mixed with the rest
-  /// of the lesson for quiz options. Once every word has stuck there is nothing
-  /// new left, so the whole lesson is replayed in memory — the "reset" that
-  /// lets the learner go through the flow again without touching saved stats.
+  /// of the lesson for quiz options, and brings a few words that already stuck
+  /// back as the occasional question of their own (see [LearnSession.reviewPool]).
+  /// Once every word has stuck there is nothing new left, so the whole lesson is
+  /// replayed in memory — the "reset" that lets the learner go through the flow
+  /// again without touching saved stats.
   void _startSession() {
     final pool = widget.lesson.entries;
 
@@ -68,13 +76,23 @@ class _LearnScreenState extends State<LearnScreen> {
     final shuffleWords = !widget.focusOnNewWords;
 
     List<Entry> studyEntries;
+    // Words that have already stuck. Learn re-asks one of these now and then,
+    // because recognizing it among the quiz options is not the same as
+    // recalling it.
+    List<Entry> reviewEntries = const [];
+
     if (widget.focusOnNewWords) {
       studyEntries = widget.stats.newEntries(
         widget.lesson,
         shuffle: shuffleWords,
       );
       _replayingAll = studyEntries.isEmpty && pool.isNotEmpty;
-      if (_replayingAll) studyEntries = pool;
+      if (_replayingAll) {
+        // Everything has stuck, so the whole lesson is replayed anyway.
+        studyEntries = pool;
+      } else {
+        reviewEntries = widget.stats.masteredEntries(widget.lesson);
+      }
     } else {
       studyEntries = pool;
       _replayingAll = false;
@@ -87,11 +105,12 @@ class _LearnScreenState extends State<LearnScreen> {
         entriesPerSession: 0,
         entries: studyEntries,
       ),
-      allowAudio: widget.tts.voiceAvailable,
+      allowAudio: widget.settings.soundQuestions && widget.tts.voiceAvailable,
       shuffle: shuffleWords,
       // Keep the whole lesson in the mix so new words are quizzed alongside
       // words the learner has already seen.
       distractorPool: pool,
+      reviewPool: reviewEntries,
     );
   }
 

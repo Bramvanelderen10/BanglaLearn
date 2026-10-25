@@ -13,9 +13,9 @@ picks a **random set** of entries each time you open it.
 ## Features
 
 - Categories → Lessons → practice modes
-- **Learn**: interleaved introduce → quiz → retry with in-session spaced review — introduces only the words you haven't learned yet, in the order they appear in the lesson (mixed with the rest of the lesson for quiz options), and ends once the lesson is fully learned. Starting it again replays the whole lesson without touching your saved progress
+- **Learn**: interleaved introduce → quiz → retry with in-session spaced review — introduces only the words you haven't learned yet, in the order they appear in the lesson (mixed with the rest of the lesson for quiz options), and now and then puts a word that already stuck back on the question side, so recognizing a familiar option never stands in for recalling it. Ends once the lesson is fully learned; starting it again replays the whole lesson without touching your saved progress
 - **Quiz**: shuffled multiple-choice and typed answers, in both directions — typed answers forgive accents (`o` for `ō`) and bracketed asides (`rice` for `rice (cooked)`)
-- **Listening cards**: some quiz cards play the audio only ("What did you hear?") and ask for the meaning — switched on automatically when a target-language voice is installed
+- **Listening cards**: some quiz cards play the audio only ("What did you hear?") and ask for the meaning — switched on automatically when a target-language voice is installed, and switchable off in **Settings** (⚙️) for when you can't listen
 - **Daily Review**: a spaced-repetition queue of everything due today, across every lesson you've already started
 - **Progress**: every lesson shows a mastery bar (learned / total) and how many of its entries are due today
 - **Text-to-speech** playback of the target language (uses the device's `bn-BD` / `ja-JP` / `es-ES` voice)

@@ -4,6 +4,7 @@ import '../../models/content_models.dart';
 import '../../models/custom_list.dart';
 import '../../services/custom_list_service.dart';
 import '../../services/quiz_stats_service.dart';
+import '../../services/settings_service.dart';
 import '../../services/tts_service.dart';
 import 'custom_list_edit_screen.dart';
 
@@ -13,6 +14,7 @@ class CustomListsScreen extends StatefulWidget {
   final CustomListService service;
   final TtsService tts;
   final QuizStatsService stats;
+  final SettingsService settings;
 
   const CustomListsScreen({
     super.key,
@@ -20,6 +22,7 @@ class CustomListsScreen extends StatefulWidget {
     required this.service,
     required this.tts,
     required this.stats,
+    required this.settings,
   });
 
   @override
@@ -113,6 +116,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
               service: widget.service,
               tts: widget.tts,
               stats: widget.stats,
+              settings: widget.settings,
             ),
       ),
     );

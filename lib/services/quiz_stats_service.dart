@@ -284,13 +284,32 @@ class QuizStatsService {
     return items;
   }
 
+  /// True when the entry has stuck: it has a review schedule and has reached
+  /// [masteredBox]. Such entries are never reintroduced by [newEntries]; Learn
+  /// re-asks a few of them occasionally through [masteredEntries].
+  bool isMastered(String lessonId, Entry entry) {
+    final stat = _stats[_keyFor(lessonId, entry)];
+    return stat != null && stat.isScheduled && stat.box >= masteredBox;
+  }
+
+  /// The mastered entries of [lesson], in lesson order.
+  ///
+  /// Recognizing a word among the quiz options is not the same as recalling it,
+  /// so Learn hands these to `LearnSession` as its `reviewPool` to ask one now
+  /// and then as a question of its own.
+  List<Entry> masteredEntries(Lesson lesson) => [
+    for (final entry in lesson.entries)
+      if (isMastered(lesson.id, entry)) entry,
+  ];
+
   /// Entries that still need to be learned in the next Learn session.
   ///
   /// Only words that have not been mastered yet are returned — never answered,
   /// or still below [masteredBox] — so a lesson stops reintroducing words that
   /// have already stuck. The lesson's `entriesPerSession` caps the batch, where
   /// `0` means the whole remaining pool. Learned words are handled by Daily
-  /// Review instead.
+  /// Review instead — and by the occasional refresher question Learn asks via
+  /// [masteredEntries].
   ///
   /// Pass `shuffle: false` to keep the lesson's authored order, which is what
   /// Learn does so new words are introduced in document order.
@@ -301,10 +320,7 @@ class QuizStatsService {
   }) {
     final pool = <Entry>[];
     for (final entry in lesson.entries) {
-      final stat = _stats[_keyFor(lesson.id, entry)];
-      final mastered =
-          stat != null && stat.isScheduled && stat.box >= masteredBox;
-      if (!mastered) pool.add(entry);
+      if (!isMastered(lesson.id, entry)) pool.add(entry);
     }
 
     if (shuffle) pool.shuffle(random ?? Random());
